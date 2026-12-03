@@ -159,7 +159,7 @@ function rect(a,b,lab){const s=Math.max(a,b)||1,w=170*a/s,h=150*b/s;
 
 /* ------------ sezioni ------------ */
 const S=[
-{id:'dreno',t:'Dreno',d:'Volume e peso del materiale drenante nell’intercapedine tra perforo e tubazione. Con “Aggiungi materiale” si calcolano più strati (es. ghiaia sul fondo, compattonite sopra).',multi:{max:10,label:'Aggiungi materiale',chain:['da','a']},
+{id:'dreno',t:'Riempimento / Dreno',d:'Volume e peso del materiale drenante nell’intercapedine tra perforo e tubazione. Con “Aggiungi materiale” si calcolano più strati (es. ghiaia sul fondo, compattonite sopra).',multi:{max:10,label:'Aggiungi materiale',chain:['da','a']},
  b:[{t:(v,r)=>'Riempimento o Dreno di '+(+r.ps===-1?'altro materiale':TERRE[+r.ps][0].split(' · ')[0].toLowerCase()),i:[N('dp','Diametro perforazione','mm',770),N('dt','Diametro tubazione','mm',660),N('da','Profondità da','m',69),N('a','Profondità a','m',0),PS('ps',TERRE,0,1.1,'t/m³')],
   c:v=>{const h=Math.abs(v.da-v.a),V=(area(v.dp/1000)-area(v.dt/1000))*h,t=V*v.ps;return{m:['Materiale drenante',V,'m³',3],sub:`${nf(t,2)} t · tratto da ${nf(v.da)} a ${nf(v.a)} m = ${nf(h,2)} m`,sum:{h,V,t},l:[['Raggio perforo',v.dp/2000,'m',4],['Raggio tubazione',v.dt/2000,'m',4],['Lunghezza del tratto',h,'m',2],['Peso specifico',v.ps,'t/m³',2],['Volume',V,'m³',3],...W(t)],fig:ring(v.dp,v.dt,'Ø '+nf(v.dp,0)+' mm','tubo Ø '+nf(v.dt,0),true)}}}]},
 {id:'solido',t:'Solido di perforazione',d:'Volume e peso del materiale estratto dal foro.',
