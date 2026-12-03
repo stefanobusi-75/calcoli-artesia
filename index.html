@@ -100,6 +100,12 @@ tr.hl td{background:color-mix(in srgb,var(--acc) 12%,transparent)}
 .sharebox code{display:block;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);font-size:15px;margin-bottom:10px}
 .sharebox .row{display:flex;flex-wrap:wrap;gap:8px}
 @media(max-width:600px){.sharebox{grid-template-columns:minmax(0,1fr)}.sharebox .qr{justify-self:center}}
+.block h3{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.rm{min-height:36px;padding:0 12px;border-radius:8px;border:1px solid var(--line);background:none;color:var(--mute);font:500 13px Geist,sans-serif;cursor:pointer}
+.rm:hover{color:var(--ko);border-color:var(--ko)}
+.add{display:block;width:100%;min-height:56px;margin:-6px 0 22px;border:2px dashed var(--acc);border-radius:14px;background:color-mix(in srgb,var(--acc) 6%,transparent);color:var(--acc2);font:700 16px Geist,sans-serif;cursor:pointer}
+.add:disabled{opacity:.4;cursor:default}.add:focus-visible,.rm:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.out.wide{grid-column:1/-1;grid-template-columns:minmax(0,1fr)}
 </style>
 </head>
 <body>
@@ -153,9 +159,9 @@ function rect(a,b,lab){const s=Math.max(a,b)||1,w=170*a/s,h=150*b/s;
 
 /* ------------ sezioni ------------ */
 const S=[
-{id:'dreno',t:'Dreno',d:'Volume e peso del materiale drenante nell’intercapedine tra perforo e tubazione.',
- b:[{t:'Dreno in intercapedine',i:[N('dp','Diametro perforazione','mm',770),N('dt','Diametro tubazione','mm',660),N('h','Profondità','m',69),PS('ps',TERRE,0,1.1,'t/m³')],
-  c:v=>{const V=(area(v.dp/1000)-area(v.dt/1000))*v.h,t=V*v.ps;return{m:['Materiale drenante',V,'m³',3],sub:`${nf(t,2)} t di dreno`,l:[['Raggio perforo',v.dp/2000,'m',4],['Raggio tubazione',v.dt/2000,'m',4],['Peso specifico',v.ps,'t/m³',2],['Volume',V,'m³',3],...W(t)],fig:ring(v.dp,v.dt,'Ø '+nf(v.dp,0)+' mm','tubo Ø '+nf(v.dt,0),true)}}}]},
+{id:'dreno',t:'Dreno',d:'Volume e peso del materiale drenante nell’intercapedine tra perforo e tubazione. Con “Aggiungi materiale” si calcolano più strati (es. ghiaia sul fondo, compattonite sopra).',multi:{max:10,label:'Aggiungi materiale',chain:['da','a']},
+ b:[{t:(v,r)=>'Dreno in intercapedine di '+(+r.ps===-1?'altro materiale':TERRE[+r.ps][0].split(' · ')[0].toLowerCase()),i:[N('dp','Diametro perforazione','mm',770),N('dt','Diametro tubazione','mm',660),N('da','Profondità da','m',69),N('a','Profondità a','m',0),PS('ps',TERRE,0,1.1,'t/m³')],
+  c:v=>{const h=Math.abs(v.da-v.a),V=(area(v.dp/1000)-area(v.dt/1000))*h,t=V*v.ps;return{m:['Materiale drenante',V,'m³',3],sub:`${nf(t,2)} t · tratto da ${nf(v.da)} a ${nf(v.a)} m = ${nf(h,2)} m`,sum:{h,V,t},l:[['Raggio perforo',v.dp/2000,'m',4],['Raggio tubazione',v.dt/2000,'m',4],['Lunghezza del tratto',h,'m',2],['Peso specifico',v.ps,'t/m³',2],['Volume',V,'m³',3],...W(t)],fig:ring(v.dp,v.dt,'Ø '+nf(v.dp,0)+' mm','tubo Ø '+nf(v.dt,0),true)}}}]},
 {id:'solido',t:'Solido di perforazione',d:'Volume e peso del materiale estratto dal foro.',
  b:[{t:'Solido di perforazione',i:[N('dp','Diametro perforazione','mm',500),N('h','Profondità','m',50),PS('ps',TERRE,-1,1.3,'t/m³')],
   c:v=>{const V=area(v.dp/1000)*v.h,t=V*v.ps;return{m:['Volume di solido',V,'m³',3],sub:`${nf(t,2)} t da smaltire`,l:[['Raggio perforo',v.dp/2000,'m',4],['Peso specifico',v.ps,'t/m³',2],['Volume',V,'m³',3],...W(t)],fig:ring(v.dp,0,'Ø '+nf(v.dp,0)+' mm')}}}]},
@@ -237,6 +243,22 @@ function values(s,bi){
   return{v,r,full};
 }
 
+const TPL={};
+const nBlocks=s=>{const n=+store[s.id+'.n'];return n>=1?Math.min(n,s.multi.max):1};
+const syncBlocks=s=>{s.b=Array.from({length:nBlocks(s)},()=>TPL[s.id])};
+S.forEach(s=>{if(s.multi){TPL[s.id]=s.b[0];syncBlocks(s)}});
+function btitle(s,bi){const b=s.b[bi];if(typeof b.t!=='function')return b.t;const {v,r}=values(s,bi);try{return b.t(v,r)}catch(e){return 'Calcolo'}}
+function sumData(s){const rows=[];let V=0,t=0,h=0;s.b.forEach((b,bi)=>{const x=values(s,bi);if(!x.full)return;let r;try{r=b.c(x.v)}catch(e){return}if(!r.sum)return;rows.push([btitle(s,bi).replace(/^Dreno in intercapedine di /,''),r.sum.h,r.sum.V,r.sum.t]);V+=r.sum.V;t+=r.sum.t;h+=r.sum.h});return{rows,V,t,h}}
+function sumHTML(s){if(!s.multi||s.b.length<2)return '';const d=sumData(s);if(!d.rows.length)return '';
+  return `<section class="block"><h3><span>Totale dreno · ${d.rows.length} materiali</span></h3><div class="out wide"><div class="bigs"><div class="big"><small>Volume totale</small><b>${nf(d.V,3)}<i>m³</i></b></div><div class="big"><small>Peso totale</small><b>${nf(d.t,2)}<i>t</i></b></div></div><div class="sub">${nf(d.t*1000,0)} kg · ${nf(d.h,2)} m di intercapedine riempiti</div>
+  <div class="scroll"><table><thead><tr><th style="text-align:left">Materiale</th><th>Tratto m</th><th>Volume m³</th><th>Peso t</th></tr></thead><tbody>${d.rows.map(r=>`<tr><td style="text-align:left">${esc(r[0])}</td><td>${nf(r[1],2)}</td><td>${nf(r[2],3)}</td><td>${nf(r[3],2)}</td></tr>`).join('')}<tr class="hl"><td style="text-align:left"><b>Totale</b></td><td>${nf(d.h,2)}</td><td>${nf(d.V,3)}</td><td>${nf(d.t,2)}</td></tr></tbody></table></div></div></section>`}
+function refresh(bi){const o=document.getElementById('o-'+bi);if(o)o.innerHTML=result(cur,bi);const t=document.getElementById('t-'+bi);if(t)t.textContent=btitle(cur,bi);const sm=document.getElementById('sum');if(sm)sm.innerHTML=sumHTML(cur)}
+function addBlock(s){const n=nBlocks(s);if(n>=s.multi.max)return;const from=s.id+'.'+(n-1)+'.',to=s.id+'.'+n+'.';
+  TPL[s.id].i.forEach(f=>{if(typeof f==='string')return;const v=raw(s.id,n-1,f);store[to+f.id]=v;const x=manRaw(s.id,n-1,f);if(x!==undefined)store[to+f.id+'_x']=x});
+  const [c1,c2]=s.multi.chain||[];if(c1){store[to+c1]=raw(s.id,n-1,{id:c2,d:''});store[to+c2]=''}
+  store[s.id+'.n']=n+1;save();syncBlocks(s);show();document.getElementById('b-'+n)?.scrollIntoView({behavior:'smooth',block:'start'});document.getElementById(`${s.id}-${n}-${c2}`)?.focus()}
+function rmBlock(s,bi){const n=nBlocks(s);for(let j=bi;j<n;j++){const pre=s.id+'.'+j+'.',nxt=s.id+'.'+(j+1)+'.';Object.keys(store).filter(k=>k.startsWith(pre)).forEach(k=>delete store[k]);if(j<n-1)Object.keys(store).filter(k=>k.startsWith(nxt)).forEach(k=>{store[pre+k.slice(nxt.length)]=store[k]})}
+  store[s.id+'.n']=n-1;save();syncBlocks(s);show()}
 const nav=document.getElementById('nav'),main=document.getElementById('main');
 nav.insertAdjacentHTML('beforeend',S.map((s,i)=>`<a href="#${s.id}" data-id="${s.id}"><span>${i+1}</span>${esc(s.t)}</a>`).join(''));
 
@@ -253,7 +275,7 @@ function field(s,bi,f,r){
 }
 const fmtRow=x=>typeof x[1]==='number'?`${nf(x[1],x[3])} ${x[2]}`.trim():String(x[1]);
 function result(s,bi){
-  const {v}=values(s,bi);let r;try{r=s.b[bi].c(v)}catch(e){return '<p class="note">Valori non validi.</p>'}
+  const {v,full}=values(s,bi);if(!full)return '<div class="big"><small>Risultato</small><b>—</b><div class="sub">Completa i dati per vedere il calcolo</div></div>';let r;try{r=s.b[bi].c(v)}catch(e){return '<p class="note">Valori non validi.</p>'}
   const [ml,mv,mu,md]=r.m,bg=(l,v,u,d)=>`<div class="big"><small>${esc(l)}</small><b>${esc(typeof v==='number'?nf(v,d):v)}<i>${esc(u)}</i></b></div>`;
   return `<div><div class="bigs">${bg(ml,mv,mu,md)}${r.m2?bg(...r.m2):''}</div><div class="big"><div class="sub">${esc(r.sub||'')}</div>${r.badge?`<span class="badge ${r.badge[0]}">${esc(r.badge[1])}</span>`:''}</div></div>`+
    (r.fig?`<div class="pic">${r.fig}</div>`:'')+
@@ -266,20 +288,22 @@ function show(){
   const id=location.hash.slice(1),s=S.find(x=>x.id===id)||S[0];cur=s;
   nav.querySelectorAll('a').forEach(a=>a.toggleAttribute('aria-current',a.dataset.id===s.id));
   main.innerHTML=`<div class="head"><h2>${esc(s.t)}</h2><p>${esc(s.d)}</p></div><div class="tools"><button class="btn pri" id="pdf">Esporta PDF</button><button class="btn" id="inst" hidden>Installa come app</button><button class="btn" id="share" hidden>Condividi con i colleghi</button><span class="msg" id="msg">Il PDF raccoglie tutte le sezioni compilate.</span></div>`+
-   s.b.map((b,bi)=>{const r=raws(s,bi);return `<section class="block"><h3>${esc(b.t)}</h3><div class="inp" id="i-${bi}">${b.i.map(f=>field(s,bi,f,r)).join('')}<button class="reset" data-r="${bi}">Azzera tutto</button></div><div class="out" id="o-${bi}">${result(s,bi)}</div></section>`}).join('');
+   s.b.map((b,bi)=>{const r=raws(s,bi);return `<section class="block" id="b-${bi}"><h3><span id="t-${bi}">${esc(btitle(s,bi))}</span>${s.multi&&s.b.length>1?`<button class="rm" data-rm="${bi}">Rimuovi</button>`:''}</h3><div class="inp" id="i-${bi}">${b.i.map(f=>field(s,bi,f,r)).join('')}<button class="reset" data-r="${bi}">Azzera tutto</button></div><div class="out" id="o-${bi}">${result(s,bi)}</div></section>`}).join('')+(s.multi?`<button class="add" id="addm"${s.b.length>=s.multi.max?' disabled':''}>+ ${esc(s.multi.label)}</button><div id="sum">${sumHTML(s)}</div>`:'');
 }
 function rerenderInputs(bi){const s=cur,r=raws(s,bi),box=document.getElementById('i-'+bi);box.innerHTML=s.b[bi].i.map(f=>field(s,bi,f,r)).join('')+`<button class="reset" data-r="${bi}">Azzera tutto</button>`}
-main.addEventListener('input',e=>{const k=e.target.dataset.k;if(!k||e.target.dataset.re)return;store[k]=e.target.value;save();const bi=+k.split('.')[1];document.getElementById('o-'+bi).innerHTML=result(cur,bi)});
+main.addEventListener('input',e=>{const k=e.target.dataset.k;if(!k||e.target.dataset.re)return;store[k]=e.target.value;save();const bi=+k.split('.')[1];refresh(bi)});
 main.addEventListener('change',e=>{const k=e.target.dataset.k;if(!k)return;store[k]=e.target.value;save();const bi=+k.split('.')[1];
   if(e.target.dataset.re){rerenderInputs(bi);const m=document.getElementById(`${cur.id}-${bi}-${k.split('.')[2]}x`);if(m)m.focus();else document.getElementById(e.target.id)?.focus()}
-  document.getElementById('o-'+bi).innerHTML=result(cur,bi)});
+  refresh(bi)});
 main.addEventListener('click',e=>{
   const t=e.target.closest('button');if(!t)return;
   if(t.id==='share'){toggleShare();return}
   if(t.id==='copy'){navigator.clipboard?.writeText(APPURL).then(()=>{t.textContent='Link copiato'},()=>{t.textContent='Copia non riuscita: seleziona il link'});return}
   if(t.id==='native'){navigator.share?.({title:'Calcoli di cantiere Artesia',text:'App calcoli di cantiere Artesia',url:APPURL}).catch(()=>{});return}
-  if(t.dataset.v!==undefined){const k=t.dataset.k,bi=+k.split('.')[1];store[k]=t.dataset.v;save();rerenderInputs(bi);document.getElementById('o-'+bi).innerHTML=result(cur,bi);document.querySelector(`[data-k="${k}"][data-v="${t.dataset.v}"]`)?.focus();return}
-  if(t.dataset.r!==undefined){const bi=+t.dataset.r;cur.b[bi].i.forEach(f=>{if(typeof f==='string'||f.o&&!f.x)return;if(f.o)store[K(cur.id,bi,f.id+'_x')]='';else store[K(cur.id,bi,f.id)]=''});save();rerenderInputs(bi);document.getElementById('o-'+bi).innerHTML=result(cur,bi);return}
+  if(t.dataset.v!==undefined){const k=t.dataset.k,bi=+k.split('.')[1];store[k]=t.dataset.v;save();rerenderInputs(bi);refresh(bi);document.querySelector(`[data-k="${k}"][data-v="${t.dataset.v}"]`)?.focus();return}
+  if(t.dataset.r!==undefined){const bi=+t.dataset.r;cur.b[bi].i.forEach(f=>{if(typeof f==='string'||f.o&&!f.x)return;if(f.o)store[K(cur.id,bi,f.id+'_x')]='';else store[K(cur.id,bi,f.id)]=''});save();rerenderInputs(bi);refresh(bi);return}
+  if(t.id==='addm'){addBlock(cur);return}
+  if(t.dataset.rm!==undefined){rmBlock(cur,+t.dataset.rm);return}
   if(t.id==='pdf')exportPdf();
 });
 const APPURL=location.origin+location.pathname.replace(/index\.html$/,'');
@@ -320,10 +344,10 @@ async function exportPdf(){
   const need=h=>{if(y+h>282){doc.addPage();page++;header()}};
   const row=(a,b,bold)=>{need(6);doc.setFont('helvetica',bold?'bold':'normal');doc.setFontSize(bold?11:9.5);doc.setTextColor(bold?20:60);const ta=pt(a),tb=pt(b);doc.text(ta,L+4,y);doc.setTextColor(20);doc.text(tb,R,y,{align:'right'});const x1=L+4+(ta?doc.getTextWidth(ta)+2:0),x2=R-doc.getTextWidth(tb)-2;if(x2-x1>4){doc.setDrawColor(185);doc.setLineWidth(.15);doc.setLineDashPattern([.6,.8],0);doc.line(x1,y-.8,x2,y-.8);doc.setLineDashPattern([],0)}y+=bold?6.5:5};
   header();
-  S.forEach(s=>s.b.forEach((b,bi)=>{
+  S.forEach(s=>{s.b.forEach((b,bi)=>{
     const {v,r,full}=values(s,bi);if(!full)return;let res;try{res=b.c(v)}catch(e){return}
     count++;need(30);
-    doc.setFont('helvetica','bold');doc.setFontSize(13);doc.setTextColor(20);doc.text(pt(s.t+' - '+b.t),L,y);y+=3;doc.setDrawColor(255,79,0);doc.setLineWidth(.6);doc.line(L,y,L+40,y);doc.setLineWidth(.2);y+=6;
+    doc.setFont('helvetica','bold');doc.setFontSize(13);doc.setTextColor(20);doc.text(pt(s.t+' - '+btitle(s,bi)),L,y);y+=3;doc.setDrawColor(255,79,0);doc.setLineWidth(.6);doc.line(L,y,L+40,y);doc.setLineWidth(.2);y+=6;
     doc.setFont('helvetica','bold');doc.setFontSize(9);doc.setTextColor(195,61,0);doc.text('DATI',L,y);y+=5;
     b.i.forEach(f=>{if(typeof f==='string'||!vis(f,r))return;const x=raw(s.id,bi,f);let val;
       if(f.o){const idx=+x;val=idx===-1?`Altro: ${nf(+manRaw(s.id,bi,f),4)} ${f.u||''}`:f.o[idx][0]}else val=`${nf(+x,4)} ${f.u||''}`;row(f.l,val.trim())});
@@ -334,7 +358,10 @@ async function exportPdf(){
     if(res.tab){y+=2;const cw=(R-L)/res.tab.h.length;need(8);doc.setFont('helvetica','bold');doc.setFontSize(8.5);doc.setTextColor(90);res.tab.h.forEach((h,i)=>doc.text(pt(h),L+cw*(i+1)-2,y,{align:'right'}));y+=5;
       res.tab.r.forEach((rw,ri)=>{need(5);if(ri===res.tab.hl){doc.setFillColor(255,228,214);doc.rect(L,y-3.6,R-L,5,'F')}doc.setFont('helvetica',ri===res.tab.hl?'bold':'normal');doc.setTextColor(20);rw.forEach((c,i)=>doc.text(pt(c),L+cw*(i+1)-2,y,{align:'right'}));y+=4.8})}
     y+=8;
-  }));
+  });
+  if(s.multi&&s.b.length>1){const d=sumData(s);if(d.rows.length>1){need(30);doc.setFont('helvetica','bold');doc.setFontSize(13);doc.setTextColor(20);doc.text(pt(s.t+' - Totale materiali'),L,y);y+=3;doc.setDrawColor(255,79,0);doc.setLineWidth(.6);doc.line(L,y,L+40,y);doc.setLineWidth(.2);y+=6;
+    d.rows.forEach(r=>row(`${r[0]} (${nf(r[1],2)} m)`,`${nf(r[2],3)} m³ · ${nf(r[3],2)} t`));row('Totale',`${nf(d.V,3)} m³ · ${nf(d.t,2)} t`,true);y+=8}}
+  });
   if(!count){say('Nessuna sezione compilata: inserisci i dati prima di esportare.');return}
   const n=doc.getNumberOfPages();for(let i=1;i<=n;i++){doc.setPage(i);doc.setFontSize(8);doc.setTextColor(140);doc.setFont('helvetica','normal');doc.text(`Pagina ${i} di ${n}`,R,290,{align:'right'})}
   if(!dl){try{dl=await window.claude?.use?.('downloads')}catch(e){}}

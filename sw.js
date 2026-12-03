@@ -1,5 +1,5 @@
 // Service worker: salva l'app sul dispositivo per usarla anche senza connessione.
-const CACHE = 'calcoli-artesia-v2';
+const CACHE = 'calcoli-artesia-v3';
 const LOCALI = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './icon-180.png'];
 const ESTERNI = ['https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js', 'https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js'];
 
