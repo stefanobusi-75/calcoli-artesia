@@ -160,7 +160,7 @@ function rect(a,b,lab){const s=Math.max(a,b)||1,w=170*a/s,h=150*b/s;
 /* ------------ sezioni ------------ */
 const S=[
 {id:'dreno',t:'Dreno',d:'Volume e peso del materiale drenante nell’intercapedine tra perforo e tubazione. Con “Aggiungi materiale” si calcolano più strati (es. ghiaia sul fondo, compattonite sopra).',multi:{max:10,label:'Aggiungi materiale',chain:['da','a']},
- b:[{t:(v,r)=>'Dreno in intercapedine di '+(+r.ps===-1?'altro materiale':TERRE[+r.ps][0].split(' · ')[0].toLowerCase()),i:[N('dp','Diametro perforazione','mm',770),N('dt','Diametro tubazione','mm',660),N('da','Profondità da','m',69),N('a','Profondità a','m',0),PS('ps',TERRE,0,1.1,'t/m³')],
+ b:[{t:(v,r)=>'Riempimento o Dreno di '+(+r.ps===-1?'altro materiale':TERRE[+r.ps][0].split(' · ')[0].toLowerCase()),i:[N('dp','Diametro perforazione','mm',770),N('dt','Diametro tubazione','mm',660),N('da','Profondità da','m',69),N('a','Profondità a','m',0),PS('ps',TERRE,0,1.1,'t/m³')],
   c:v=>{const h=Math.abs(v.da-v.a),V=(area(v.dp/1000)-area(v.dt/1000))*h,t=V*v.ps;return{m:['Materiale drenante',V,'m³',3],sub:`${nf(t,2)} t · tratto da ${nf(v.da)} a ${nf(v.a)} m = ${nf(h,2)} m`,sum:{h,V,t},l:[['Raggio perforo',v.dp/2000,'m',4],['Raggio tubazione',v.dt/2000,'m',4],['Lunghezza del tratto',h,'m',2],['Peso specifico',v.ps,'t/m³',2],['Volume',V,'m³',3],...W(t)],fig:ring(v.dp,v.dt,'Ø '+nf(v.dp,0)+' mm','tubo Ø '+nf(v.dt,0),true)}}}]},
 {id:'solido',t:'Solido di perforazione',d:'Volume e peso del materiale estratto dal foro.',
  b:[{t:'Solido di perforazione',i:[N('dp','Diametro perforazione','mm',500),N('h','Profondità','m',50),PS('ps',TERRE,-1,1.3,'t/m³')],
@@ -248,9 +248,9 @@ const nBlocks=s=>{const n=+store[s.id+'.n'];return n>=1?Math.min(n,s.multi.max):
 const syncBlocks=s=>{s.b=Array.from({length:nBlocks(s)},()=>TPL[s.id])};
 S.forEach(s=>{if(s.multi){TPL[s.id]=s.b[0];syncBlocks(s)}});
 function btitle(s,bi){const b=s.b[bi];if(typeof b.t!=='function')return b.t;const {v,r}=values(s,bi);try{return b.t(v,r)}catch(e){return 'Calcolo'}}
-function sumData(s){const rows=[];let V=0,t=0,h=0;s.b.forEach((b,bi)=>{const x=values(s,bi);if(!x.full)return;let r;try{r=b.c(x.v)}catch(e){return}if(!r.sum)return;rows.push([btitle(s,bi).replace(/^Dreno in intercapedine di /,''),r.sum.h,r.sum.V,r.sum.t]);V+=r.sum.V;t+=r.sum.t;h+=r.sum.h});return{rows,V,t,h}}
+function sumData(s){const rows=[];let V=0,t=0,h=0;s.b.forEach((b,bi)=>{const x=values(s,bi);if(!x.full)return;let r;try{r=b.c(x.v)}catch(e){return}if(!r.sum)return;rows.push([btitle(s,bi).replace(/^Riempimento o Dreno di /,''),r.sum.h,r.sum.V,r.sum.t]);V+=r.sum.V;t+=r.sum.t;h+=r.sum.h});return{rows,V,t,h}}
 function sumHTML(s){if(!s.multi||s.b.length<2)return '';const d=sumData(s);if(!d.rows.length)return '';
-  return `<section class="block"><h3><span>Totale dreno · ${d.rows.length} materiali</span></h3><div class="out wide"><div class="bigs"><div class="big"><small>Volume totale</small><b>${nf(d.V,3)}<i>m³</i></b></div><div class="big"><small>Peso totale</small><b>${nf(d.t,2)}<i>t</i></b></div></div><div class="sub">${nf(d.t*1000,0)} kg · ${nf(d.h,2)} m di intercapedine riempiti</div>
+  return `<section class="block"><h3><span>Totale riempimento o dreno · ${d.rows.length} materiali</span></h3><div class="out wide"><div class="bigs"><div class="big"><small>Volume totale</small><b>${nf(d.V,3)}<i>m³</i></b></div><div class="big"><small>Peso totale</small><b>${nf(d.t,2)}<i>t</i></b></div></div><div class="sub">${nf(d.t*1000,0)} kg · ${nf(d.h,2)} m di intercapedine riempiti</div>
   <div class="scroll"><table><thead><tr><th style="text-align:left">Materiale</th><th>Tratto m</th><th>Volume m³</th><th>Peso t</th></tr></thead><tbody>${d.rows.map(r=>`<tr><td style="text-align:left">${esc(r[0])}</td><td>${nf(r[1],2)}</td><td>${nf(r[2],3)}</td><td>${nf(r[3],2)}</td></tr>`).join('')}<tr class="hl"><td style="text-align:left"><b>Totale</b></td><td>${nf(d.h,2)}</td><td>${nf(d.V,3)}</td><td>${nf(d.t,2)}</td></tr></tbody></table></div></div></section>`}
 function refresh(bi){const o=document.getElementById('o-'+bi);if(o)o.innerHTML=result(cur,bi);const t=document.getElementById('t-'+bi);if(t)t.textContent=btitle(cur,bi);const sm=document.getElementById('sum');if(sm)sm.innerHTML=sumHTML(cur)}
 function addBlock(s){const n=nBlocks(s);if(n>=s.multi.max)return;const from=s.id+'.'+(n-1)+'.',to=s.id+'.'+n+'.';
@@ -347,7 +347,7 @@ async function exportPdf(){
   S.forEach(s=>{s.b.forEach((b,bi)=>{
     const {v,r,full}=values(s,bi);if(!full)return;let res;try{res=b.c(v)}catch(e){return}
     count++;need(30);
-    doc.setFont('helvetica','bold');doc.setFontSize(13);doc.setTextColor(20);doc.text(pt(s.t+' - '+btitle(s,bi)),L,y);y+=3;doc.setDrawColor(255,79,0);doc.setLineWidth(.6);doc.line(L,y,L+40,y);doc.setLineWidth(.2);y+=6;
+    doc.setFont('helvetica','bold');doc.setFontSize(13);doc.setTextColor(20);doc.text(pt(typeof b.t==='function'?btitle(s,bi):s.t+' - '+btitle(s,bi)),L,y);y+=3;doc.setDrawColor(255,79,0);doc.setLineWidth(.6);doc.line(L,y,L+40,y);doc.setLineWidth(.2);y+=6;
     doc.setFont('helvetica','bold');doc.setFontSize(9);doc.setTextColor(195,61,0);doc.text('DATI',L,y);y+=5;
     b.i.forEach(f=>{if(typeof f==='string'||!vis(f,r))return;const x=raw(s.id,bi,f);let val;
       if(f.o){const idx=+x;val=idx===-1?`Altro: ${nf(+manRaw(s.id,bi,f),4)} ${f.u||''}`:f.o[idx][0]}else val=`${nf(+x,4)} ${f.u||''}`;row(f.l,val.trim())});
@@ -359,7 +359,7 @@ async function exportPdf(){
       res.tab.r.forEach((rw,ri)=>{need(5);if(ri===res.tab.hl){doc.setFillColor(255,228,214);doc.rect(L,y-3.6,R-L,5,'F')}doc.setFont('helvetica',ri===res.tab.hl?'bold':'normal');doc.setTextColor(20);rw.forEach((c,i)=>doc.text(pt(c),L+cw*(i+1)-2,y,{align:'right'}));y+=4.8})}
     y+=8;
   });
-  if(s.multi&&s.b.length>1){const d=sumData(s);if(d.rows.length>1){need(30);doc.setFont('helvetica','bold');doc.setFontSize(13);doc.setTextColor(20);doc.text(pt(s.t+' - Totale materiali'),L,y);y+=3;doc.setDrawColor(255,79,0);doc.setLineWidth(.6);doc.line(L,y,L+40,y);doc.setLineWidth(.2);y+=6;
+  if(s.multi&&s.b.length>1){const d=sumData(s);if(d.rows.length>1){need(30);doc.setFont('helvetica','bold');doc.setFontSize(13);doc.setTextColor(20);doc.text(pt('Riempimento o Dreno - Totale materiali'),L,y);y+=3;doc.setDrawColor(255,79,0);doc.setLineWidth(.6);doc.line(L,y,L+40,y);doc.setLineWidth(.2);y+=6;
     d.rows.forEach(r=>row(`${r[0]} (${nf(r[1],2)} m)`,`${nf(r[2],3)} m³ · ${nf(r[3],2)} t`));row('Totale',`${nf(d.V,3)} m³ · ${nf(d.t,2)} t`,true);y+=8}}
   });
   if(!count){say('Nessuna sezione compilata: inserisci i dati prima di esportare.');return}
